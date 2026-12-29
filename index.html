@@ -16,11 +16,16 @@ main { position:fixed; inset:0; display:flex; flex-direction:column; align-items
 button { border:none; padding:0; color:inherit; background:none; font:inherit; cursor:pointer; touch-action:manipulation }
 button:focus-visible,input:focus-visible { outline:2px solid #ffe2ad; outline-offset:3px }
 /* ===== 舞台与画布：三层画布叠加铺满视口 ===== */
-#stage { position:relative; width:100%; flex:1; min-height:0; isolation:isolate; }
+#stage { position:relative; width:100%; flex:1; min-height:0; isolation:isolate; touch-action:manipulation; }
 canvas, #record { position:absolute; inset:0; width:100%; height:100%; }
 canvas { pointer-events:none }
 #record:focus-visible { outline-offset:-4px }
 #record:disabled { cursor:default }
+/* 圣诞树展开完成后显示的返回提示，不拦截双击事件 */
+#return-hint { position:absolute; top:14px; right:16px;
+  padding:7px 15px; border-radius:999px; border:1px solid #acd6ff2e; background:#081426b8; color:#cfe6ffd9;
+  font-size:12px; letter-spacing:.1em; white-space:nowrap; pointer-events:none; opacity:0; transition:opacity .45s ease; }
+body.opened #return-hint { opacity:1; transition-delay:.25s; }
 /* 唱片中央的邀请文字，两侧带渐变装饰线 */
 #invitation { position:absolute; left:0; right:0; text-align:center; white-space:nowrap; font-size:clamp(14px,1.8vmin,18px); letter-spacing:.14em;
   color:#ffebc6; text-shadow:0 0 18px #ffcf8399; transform:translateY(-50%) }
@@ -73,6 +78,8 @@ input::-webkit-slider-thumb { appearance:none; width:11px; height:11px; border-r
     <canvas id="space" aria-hidden="true"></canvas>
     <!-- 初始显示为旋转的粒子唱片，点击后触发圣诞树展开动画并播放音乐 -->
     <button id="record" aria-label="点击粒子唱片，展开圣诞树并播放音乐"><span id="invitation">轻触唱片，点亮圣诞树</span></button>
+    <!-- 展开完成后出现，双击舞台即可回到唱片初始状态 -->
+    <div id="return-hint" aria-hidden="true">双击返回唱片</div>
   </div>
   <!-- 底部播放器：播放/暂停、曲名与时间、进度条、音量与静音 -->
   <section id="player" aria-label="圣诞音乐播放器">
@@ -291,8 +298,13 @@ const context = $('space').getContext('2d');
 const tau = 2 * Math.PI;
 // 尊重系统“减少动态效果”设置：开启时跳过展开动画，直接显示完整圣诞树
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+// 展开动画完整成形的时刻，返回动画从这里开始倒放
+const TREE_OPEN = 4.25;
 let width, height, unit, cx, cy, radius, scale;
 let started = null;
+let opened = false;
+let returning = false;
+let returnStarted = 0;
 let seed = 57473;
 // 固定种子的伪随机数生成器，保证每次打开时粒子分布一致
 const random = () => (seed = Math.imul(1664525,seed) + 1013904223 >>> 0) / 4294967296;
@@ -548,8 +560,13 @@ function drawRibbon(rotation,alpha,depthSide) {
 function frame(now) {
   const time=now/1000;
   const age=started===null ? 0 : (now-started)/1000;
-  const opening=started===null ? 0 : reduced.matches ? 5 : age;
-  const done=opening>=4.25;
+  const opening=started===null ? 0 : returning ? Math.max(0,TREE_OPEN-(now-returnStarted)/1000) : reduced.matches ? 5 : age;
+  if (returning && opening<=0) finishReturn();
+  const done=opening>=TREE_OPEN;
+  if (!returning && done!==opened) {
+    opened=done;
+    document.body.classList.toggle('opened',opened);
+  }
   const rotation=age*(reduced.matches?.07:.265);
   const disc=1-smooth(opening/.95);
   const realColor=smooth((opening-.8)/1.95);
@@ -643,6 +660,53 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 /* ===== 交互与初始化 ===== */
+let lastTouchTime = 0;
+let lastTouchX = 0;
+let lastTouchY = 0;
+// 倒放结束后再恢复唱片按钮与无障碍状态，音乐全程保持播放
+function finishReturn() {
+  returning = false;
+  started = null;
+  opened = false;
+  lastTouchTime = 0;
+  record.hidden = false;
+  stage.removeAttribute('role');
+  stage.removeAttribute('aria-label');
+  record.focus({ preventScroll: true });
+}
+// 双击或触屏双击开始倒放展开动画，不暂停也不重置音乐
+function returnToRecord() {
+  if (!opened) return;
+  opened = false;
+  lastTouchTime = 0;
+  document.body.classList.remove('opened');
+  $('status').textContent = '';
+  if (reduced.matches) {
+    finishReturn();
+    return;
+  }
+  returning = true;
+  returnStarted = performance.now();
+}
+// 桌面端鼠标双击
+stage.addEventListener('dblclick', returnToRecord);
+// 触屏端双击（部分移动 WebView 不一定触发 dblclick）
+stage.addEventListener('pointerup', event => {
+  if (event.pointerType === 'mouse' || !opened) return;
+  const now = performance.now();
+  const distance = Math.hypot(event.clientX - lastTouchX, event.clientY - lastTouchY);
+  if (now - lastTouchTime <= 380 && distance <= 48) {
+    returnToRecord();
+  } else {
+    lastTouchTime = now;
+    lastTouchX = event.clientX;
+    lastTouchY = event.clientY;
+  }
+});
+// 键盘用户按 Esc 也可以返回
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') returnToRecord();
+});
 // 点击唱片：开始展开动画、隐藏唱片按钮、补充无障碍描述，并尝试播放音乐
 record.addEventListener('click',()=>{
   if (started!==null) return;

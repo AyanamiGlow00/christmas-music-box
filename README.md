@@ -1,8 +1,8 @@
 # 星光圣诞 · 铃儿响叮当 🎄
 
-一个单文件的圣诞音乐盒网页：轻触旋转的粒子唱片，点亮的圣诞树随之展开，并响起《铃儿响叮当》。
+**🌐 静态网页地址：<https://ayanamiglow00.github.io/christmas-music-box/>**
 
-**在线体验：** https://ayanamiglow00.github.io/christmas-music-box/
+一个单文件的圣诞音乐盒网页：轻触旋转的粒子唱片，点亮的圣诞树随之展开，并响起《铃儿响叮当》。
 
 ## 功能特点
 

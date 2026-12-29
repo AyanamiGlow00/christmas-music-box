@@ -2,7 +2,21 @@
 
 **🌐 静态网页地址：<https://ayanamiglow00.github.io/christmas-music-box/>**
 
+**📦 安装包下载（APK / Windows EXE）：<https://github.com/AyanamiGlow00/christmas-music-box/releases/latest>**
+
 一个单文件的圣诞音乐盒网页：轻触旋转的粒子唱片，点亮的圣诞树随之展开，并响起《铃儿响叮当》。
+
+## 下载安装
+
+在 [Releases 页面](https://github.com/AyanamiGlow00/christmas-music-box/releases/latest) 下载对应平台的安装包：
+
+| 平台 | 文件 | 说明 |
+| --- | --- | --- |
+| Android | `ChristmasMusicBox-1.0.0.apk` | 原生 WebView 壳，体积约 1 MB，安装时需允许“安装未知来源应用” |
+| Windows | `ChristmasMusicBox-1.0.0-win64-setup.exe` | Tauri 安装包，体积约 3 MB |
+| Windows | `ChristmasMusicBox-1.0.0-win64-portable.zip` | 免安装便携版，解压后双击 exe 即可 |
+
+> 安装包未做商业签名，Windows SmartScreen 可能提示“未知发布者”，选择“仍要运行”即可；Windows 版依赖系统自带的 WebView2 运行时（Windows 10/11 一般已预装）。
 
 ## 功能特点
 
@@ -27,6 +41,9 @@
 | --- | --- |
 | `index.html` | 整个网页（HTML + CSS + JavaScript + 内嵌音频），零外部依赖 |
 | `winter-music-box.jpg` | 配套的冬季主题图片素材 |
+| `android/` | Android 原生 WebView 壳工程（无第三方依赖） |
+| `desktop/` | Windows 桌面版 Tauri 工程 |
+| `.github/workflows/build-release.yml` | 自动构建 APK 与 EXE 并发布到 Releases |
 | `README.md` | 本说明文档 |
 
 ## 技术说明
@@ -34,6 +51,8 @@
 - 纯 HTML / CSS / JavaScript，无框架、无构建工具
 - 粒子渲染优先使用 WebGL（单次绘制调用完成整体变换），失败时回退 Canvas 2D
 - 音频使用 `<audio>` 元素播放 data URI 内嵌的 MP3
+- 桌面版使用 Tauri 2（Rust + 系统 WebView2），安卓版使用原生 `WebView` Activity，均为轻量封装
+- 推送到 `main` 后由 GitHub Actions 自动构建并发布到 Releases
 
 ## 音乐版权
 

@@ -1,4 +1,5 @@
-# Build outputs
+# Build outputs and IDE state
+.vs/
 android/.gradle/
 android/build/
 android/app/build/

@@ -1,0 +1,126 @@
+name: Build Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'desktop/**'
+      - 'android/**'
+      - '.github/workflows/build-release.yml'
+
+permissions:
+  contents: write
+
+env:
+  VERSION: 1.0.0
+  TAG: v1.0.0
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Copy webpage into Android assets
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp index.html android/app/src/main/assets/index.html
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build release APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon
+
+      - name: Rename APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/ChristmasMusicBox-${VERSION}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+
+      - name: Copy webpage into desktop web folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path desktop/web | Out-Null
+          Copy-Item index.html desktop/web/index.html
+
+      - name: Install Tauri CLI
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Build Tauri app
+        working-directory: desktop
+        run: npx tauri build --bundles nsis
+
+      - name: Collect artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $setup = Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          Copy-Item $setup.FullName "dist/ChristmasMusicBox-$env:VERSION-win64-setup.exe"
+          Compress-Archive -Path desktop/src-tauri/target/release/christmas-music-box.exe -DestinationPath "dist/ChristmasMusicBox-$env:VERSION-win64-portable.zip"
+          Get-ChildItem dist | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: List release files
+        run: ls -lh dist
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: 圣诞音乐盒 ${{ env.TAG }}
+          body: |
+            ## 星光圣诞 · 铃儿响叮当
+
+            单文件圣诞音乐盒网页的桌面版与安卓版安装包（Tauri / 原生 WebView，体积轻量）。
+
+            ### 下载
+            - **Android**：`ChristmasMusicBox-${{ env.VERSION }}.apk` — 下载后点击安装（需允许“安装未知来源应用”）
+            - **Windows 安装版**：`ChristmasMusicBox-${{ env.VERSION }}-win64-setup.exe` — 运行安装程序
+            - **Windows 便携版**：`ChristmasMusicBox-${{ env.VERSION }}-win64-portable.zip` — 解压后双击 exe 即可
+
+            ### 说明
+            - 安装包未做商业签名，Windows SmartScreen 可能提示“未知发布者”，选择“仍要运行”即可
+            - Windows 版依赖系统自带的 WebView2 运行时（Windows 10/11 一般已预装）
+            - 在线网页版：https://ayanamiglow00.github.io/christmas-music-box/
+          files: dist/*
+          overwrite_files: true

@@ -1,0 +1,10 @@
+# Build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/index.html
+desktop/web/
+desktop/node_modules/
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+desktop/package-lock.json
